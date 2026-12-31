@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+*.apk
+core/libpulsecore.a
+core/pulse.h
+app/src/main/jniLibs/

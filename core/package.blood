@@ -1,0 +1,4 @@
+Package {
+    name: "pulsecore"
+    ffi: Ffi { symbols: ["pulse_*"] }
+}
