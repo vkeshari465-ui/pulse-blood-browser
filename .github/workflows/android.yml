@@ -38,7 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: PulseAI-apk, path: PulseAI.apk, if-no-files-found: error }
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/pulse-ai-browser'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -46,6 +46,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: PulseAI-apk }
-      - run: gh release create "build-${{ github.run_number }}" PulseAI.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Pulse AI build ${{ github.run_number }}" --latest
+      - run: gh release create "build-${{ github.run_number }}" PulseAI.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Pulse AI build ${{ github.run_number }}" ${{ github.ref == 'refs/heads/main' && '--latest' || '--prerelease' }}
         env:
           GH_TOKEN: ${{ github.token }}
