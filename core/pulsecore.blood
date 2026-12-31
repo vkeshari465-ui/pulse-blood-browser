@@ -57,7 +57,7 @@ fn rank_text(input: str) -> str {
             if hit { matched += 1 }
         }
         if wanted.len() > 0 && matched == wanted.len() { score += 10 }
-        if parts[0] == "history" { score += 3 }
+        if parts[0] == "history" || parts[0] == "index" { score += 3 }
         if score > best { best = score }
         seen.push(address.clone())
         kept.push(line.clone())

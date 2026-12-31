@@ -10,6 +10,9 @@ The address bar uses Pulse Search, not Google. It asks Marginalia (an independen
 
 Your query is sent to those four services, and deep search visits the result pages. It does not crawl the whole web, and the free Marginalia key is often rate limited.
 
+## My index
+Menu > **Index this site** crawls up to 60 pages of the open site (same host, one per second, obeying robots.txt). Deep search also adds the pages it reads. The index (up to 1500 pages) stays on the phone, and Blood picks links and searches it. It is not an index of the whole web.
+
 ## Browser
 Tabs, incognito, bookmarks, history, downloads, find in page, desktop site, dark red and green theme. Android 9.0+; 64-bit ARM phones.
 Blood (`core/`) decides: address bar, ranking, result pages, deep search, query repair, self-healing rules, link safety, tab choice and update check. Java does the screen, network and storage; Android WebView shows web pages.

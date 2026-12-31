@@ -60,7 +60,7 @@ final class PulseSearch {
         }
         StringBuilder rows = new StringBuilder(clean(query)).append('\n').append(deep ? "1" : "0");
         for (String n : notes) rows.append("\nN\t").append(clean(n));
-        if (deep) appendAnswers(rows, query, results);
+        if (deep) appendAnswers(rows, query, results, incognito);
         for (String line : results) rows.append("\nR\t").append(line);
         String html = Core.run(Core.PAGE, rows.toString());
         return html != null ? html : "Pulse core is not working on this phone.";
@@ -101,6 +101,9 @@ final class PulseSearch {
                 notes.add(r.getKey() + " did not answer");
                 record(r.getKey(), false);
             }
+        }
+        for (String found : CrawlIndex.find(query.replace('\n', ' ')).split("\n")) {
+            if (!found.isEmpty() && !incognito) lines.add(found);
         }
         String wanted = query.toLowerCase();
         for (Store.Page p : history) {
@@ -222,7 +225,8 @@ final class PulseSearch {
     }
 
     /** Deep search: reads the top pages and quotes the sentences that match best. */
-    private static void appendAnswers(StringBuilder rows, String query, List<String> results) {
+    private static void appendAnswers(StringBuilder rows, String query, List<String> results,
+                                      boolean incognito) {
         List<String[]> tops = new ArrayList<>();
         for (String l : results) {
             String[] p = l.split("\t", -1);
@@ -232,7 +236,9 @@ final class PulseSearch {
         List<Future<String>> reading = new ArrayList<>();
         for (String[] p : tops) {
             reading.add(POOL.submit(() -> {
-                String text = plain(HIDDEN.matcher(get(p[2], null)).replaceAll(" "));
+                String source = get(p[2], null);
+                if (!incognito) CrawlIndex.add(p[2], source);
+                String text = plain(HIDDEN.matcher(source).replaceAll(" "));
                 return Core.run(Core.PASSAGES, query + "\n" + text.replaceAll("\\s+", " "));
             }));
         }
@@ -248,5 +254,6 @@ final class PulseSearch {
                 reading.get(i).cancel(true);
             }
         }
+        CrawlIndex.save();
     }
 }
