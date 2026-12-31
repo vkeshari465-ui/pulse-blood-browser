@@ -20,6 +20,10 @@ final class Core {
 
     private static native byte[] call(int op, byte[] input);
 
+    static boolean working() {
+        return "blood".equals(run(SIMPLIFY, "the blood"));
+    }
+
     /** Returns null when the core is unavailable or stopped with an error. */
     static String run(int op, String input) {
         if (!LOADED) return null;

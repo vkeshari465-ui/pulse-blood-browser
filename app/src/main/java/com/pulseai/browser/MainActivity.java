@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -52,6 +53,8 @@ import androidx.webkit.ProfileStore;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -578,6 +581,8 @@ public class MainActivity extends Activity {
         items.add("History");
         items.add("Downloads");
         items.add("Clear browsing data");
+        items.add("Check for update");
+        items.add("About Pulse AI");
         for (String item : items) menu.getMenu().add(item);
         menu.setOnMenuItemClickListener(item -> {
             onMenu(item.getTitle().toString());
@@ -617,6 +622,8 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
                 break;
             case "Clear browsing data": confirmClear(); break;
+            case "Check for update": checkUpdate(); break;
+            case "About Pulse AI": showAbout(); break;
             default: break;
         }
     }
@@ -686,6 +693,61 @@ public class MainActivity extends Activity {
                     toast("Cleared");
                 })
                 .show();
+    }
+
+    // ---------- About and updates ----------
+
+    private long buildNumber() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle("About Pulse AI")
+                .setMessage("Build " + buildNumber()
+                        + "\n\nBlood core: " + (Core.working() ? "working" : "not working")
+                        + "\nBlood does: result ranking, deep search sentence picking, query repair."
+                        + "\nJava and Android WebView do: screen, pages, network."
+                        + "\n\nPulse Search has no web crawler of its own. It collects from Marginalia (web), "
+                        + "Wikipedia, Stack Overflow, Hacker News and your history. Each results page shows "
+                        + "how many came from each.")
+                .setPositiveButton("Check for update", (d, w) -> checkUpdate())
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void checkUpdate() {
+        toast("Checking for update...");
+        new Thread(() -> {
+            long latest = 0;
+            String apk = null;
+            try {
+                JSONObject release = new JSONObject(PulseSearch.get(
+                        "https://api.github.com/repos/vkeshari465-ui/pulse-blood-browser/releases/latest",
+                        null));
+                latest = Long.parseLong(release.getString("tag_name").replace("build-", ""));
+                apk = release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
+            } catch (Exception e) {
+                apk = null;
+            }
+            long found = latest;
+            String link = apk;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (link == null) toast("Could not check. Try again later.");
+                else if (found <= buildNumber()) toast("You have the latest version");
+                else new AlertDialog.Builder(this)
+                        .setTitle("Update available: build " + found)
+                        .setMessage("Download it, then open the file to install.")
+                        .setPositiveButton("Download", (d, w) -> load(link))
+                        .setNegativeButton("Later", null)
+                        .show();
+            });
+        }).start();
     }
 
     private void toast(String message) {

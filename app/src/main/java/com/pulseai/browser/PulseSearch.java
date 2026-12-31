@@ -66,6 +66,7 @@ final class PulseSearch {
                 + "small{color:#8f6a72}p{margin:4px 0}hr{border-color:#e0334c}</style>")
                 .append("<b>Pulse Search</b> · <a href='").append(link(query, !deep)).append("'>")
                 .append(deep ? "Normal search" : "✦ Deep search").append("</a>");
+        html.append("<p><small>").append(esc(report(results))).append("</small></p>");
         for (String n : notes) html.append("<p><small>").append(esc(n)).append("</small></p>");
         if (deep) appendAnswers(html, query, results);
         if (results.isEmpty()) html.append("<p>No results. Check the internet and reload.</p>");
@@ -76,6 +77,20 @@ final class PulseSearch {
                     .append("</small><p>").append(esc(p[3])).append("</p>");
         }
         return html.toString();
+    }
+
+    /** Says where the results came from and whether Blood ranked them. */
+    private static String report(List<String> results) {
+        Map<String, Integer> count = new LinkedHashMap<>();
+        for (String name : new String[]{"web", "wikipedia", "stackoverflow", "hackernews", "history"}) {
+            count.put(name, 0);
+        }
+        for (String line : results) count.merge(line.substring(0, line.indexOf('\t')), 1, Integer::sum);
+        StringBuilder out = new StringBuilder("Sources:");
+        for (Map.Entry<String, Integer> e : count.entrySet()) {
+            out.append(' ').append(e.getKey()).append(' ').append(e.getValue()).append(" ·");
+        }
+        return out.append(Core.working() ? " Blood core: working" : " Blood core: not working").toString();
     }
 
     private static String link(String query, boolean deep) {
@@ -161,7 +176,7 @@ final class PulseSearch {
         return Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString();
     }
 
-    private static String get(String url, String apiKey) throws IOException {
+    static String get(String url, String apiKey) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(5000);
         c.setReadTimeout(5000);
