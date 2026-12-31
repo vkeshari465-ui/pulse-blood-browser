@@ -1,0 +1,6 @@
+<resources>
+    <color name="bar">#FFFFFF</color>
+    <color name="field">#F1F3F4</color>
+    <color name="text">#202124</color>
+    <color name="icon_bg">#1A73E8</color>
+</resources>
