@@ -13,6 +13,24 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
+      - name: Install the Blood compiler
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.29/tools/install/install.sh -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version 0.0.29
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Test and build the Blood core
+        working-directory: core
+        run: |
+          blood test
+          blood build pulsecore --release --emit staticlib --target android-arm64 --emit-header pulse.h -o libpulsecore.a
+          mkdir -p ../app/src/main/jniLibs/arm64-v8a
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang" \
+            -shared -fPIC -O2 -I . -Wl,-z,max-page-size=16384 \
+            ../app/src/main/cpp/pulse_jni.c libpulsecore.a -lm -llog \
+            -o ../app/src/main/jniLibs/arm64-v8a/libpulse.so
+      - name: Keep the same test signing key between builds
+        uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: pulse-debug-key }
       - run: gradle --no-daemon testDebugUnitTest assembleDebug
       - run: cp app/build/outputs/apk/debug/app-debug.apk PulseAI.apk
       - uses: actions/upload-artifact@v4

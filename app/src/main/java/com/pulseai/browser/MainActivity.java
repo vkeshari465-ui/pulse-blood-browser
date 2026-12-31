@@ -31,6 +31,7 @@ import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebStorage;
@@ -50,21 +51,13 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String PRIVATE_PROFILE = "incognito";
-    private static final String[] ENGINES = {"Google", "DuckDuckGo", "Bing"};
-    private static final String[] SEARCH = {
-            "https://www.google.com/search?q=",
-            "https://duckduckgo.com/?q=",
-            "https://www.bing.com/search?q="};
-    private static final String[] AI_NAMES = {"Perplexity", "ChatGPT", "Claude"};
-    private static final String[] AI_URLS = {
-            "https://www.perplexity.ai/search?q=",
-            "https://chatgpt.com/?q=",
-            "https://claude.ai/new?q="};
     private static final int FILE_REQUEST = 1;
 
     private static final class Tab {
@@ -160,12 +153,12 @@ public class MainActivity extends Activity {
             if (action != EditorInfo.IME_ACTION_GO
                     && (event == null || event.getAction() != KeyEvent.ACTION_DOWN)) return false;
             String text = address.getText().toString().trim();
-            if (!text.isEmpty()) load(UrlUtil.resolve(text, SEARCH[store.get("engine")]));
+            if (!text.isEmpty()) load(UrlUtil.resolve(text, PulseSearch.PREFIX));
             return true;
         });
         bar.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
 
-        bar.addView(button("✦", "Ask AI", v -> askAi()));
+        bar.addView(button("✦", "Deep search", v -> deepSearch()));
         tabCount = button("1", "Tabs", v -> showTabs());
         tabCount.setTextSize(15);
         bar.addView(tabCount);
@@ -267,7 +260,8 @@ public class MainActivity extends Activity {
         tabCount.setText("[" + tabs.size() + "]");
         if (address.hasFocus()) return;
         String url = current.web.getUrl();
-        address.setText(current.home || url == null ? "" : url);
+        String query = searchQuery(url);
+        address.setText(current.home || url == null ? "" : query != null ? query : url);
     }
 
     private void showTabs() {
@@ -328,7 +322,6 @@ public class MainActivity extends Activity {
     }
 
     private void loadHome(Tab tab) {
-        int engine = store.get("engine");
         StringBuilder links = new StringBuilder();
         if (!tab.incognito) {
             for (Store.Page p : store.list("bookmarks")) {
@@ -342,7 +335,9 @@ public class MainActivity extends Activity {
                 + "<h1>Pulse AI</h1><p>" + (tab.incognito
                 ? "Incognito: history is not saved. Websites and your network can still see you. "
                 + "Downloaded files stay on the phone."
-                : "Search with " + ENGINES[engine] + " from the bar above.") + "</p>" + links;
+                : "Your own search engine.") + "</p><form action='https://pulse.invalid/search'>"
+                + "<input name=q placeholder='Pulse Search' style='width:90%;padding:12px;border-radius:22px'>"
+                + "</form>" + links;
         tab.home = true;
         tab.web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         if (tab == current) { address.clearFocus(); updateBar(); }
@@ -363,6 +358,27 @@ public class MainActivity extends Activity {
 
     private WebViewClient client(Tab tab) {
         return new WebViewClient() {
+            private String retried;
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!"pulse.invalid".equals(uri.getHost())) return null;
+                String query = uri.getQueryParameter("q");
+                String html = "";
+                if (request.isForMainFrame() && query != null && !query.trim().isEmpty()) {
+                    List<Store.Page> visited = new ArrayList<>();
+                    if (!tab.incognito) {
+                        visited.addAll(store.list("bookmarks"));
+                        visited.addAll(store.list("history"));
+                    }
+                    html = PulseSearch.page(query.trim(), "1".equals(uri.getQueryParameter("deep")),
+                            visited, tab.incognito);
+                }
+                return new WebResourceResponse("text/html", "utf-8",
+                        new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -385,7 +401,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!tab.incognito && UrlUtil.isWeb(url)) {
+                if (!tab.incognito && UrlUtil.isWeb(url) && searchQuery(url) == null) {
                     store.add("history", new Store.Page(String.valueOf(view.getTitle()), url), 500);
                 }
                 if (tab == current) updateBar();
@@ -399,8 +415,14 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                if (tabs.contains(tab)) close(tab);
-                toast("The page crashed and was closed");
+                if (!tabs.contains(tab)) return true;
+                String url = view.getUrl();
+                boolean incognito = tab.incognito;
+                // Heal: reopen a crashed page once.
+                boolean again = UrlUtil.isWeb(url) && !url.equals(retried);
+                close(tab);
+                if (again) newTab(url, incognito);
+                toast(again ? "Page crashed, reopened" : "The page crashed and was closed");
                 return true;
             }
         };
@@ -547,8 +569,6 @@ public class MainActivity extends Activity {
         items.add("Bookmarks");
         items.add("History");
         items.add("Downloads");
-        items.add("Search engine");
-        items.add("AI service");
         items.add("Clear browsing data");
         for (String item : items) menu.getMenu().add(item);
         menu.setOnMenuItemClickListener(item -> {
@@ -588,34 +608,24 @@ public class MainActivity extends Activity {
             case "Downloads":
                 startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
                 break;
-            case "Search engine": choose("Search engine", "engine", ENGINES); break;
-            case "AI service": choose("AI service", "ai", AI_NAMES); break;
             case "Clear browsing data": confirmClear(); break;
             default: break;
         }
     }
 
-    /** Opens the chosen AI website with the typed question, or asks it about this page. */
-    private void askAi() {
-        String typed = address.hasFocus() ? address.getText().toString().trim() : "";
-        String url = current.web.getUrl();
-        if (typed.equals(url)) typed = "";
-        String base = AI_URLS[store.get("ai")];
-        if (!typed.isEmpty()) { load(base + UrlUtil.encode(typed)); return; }
-        if (current.home) {
+    private static String searchQuery(String url) {
+        if (url == null || !url.startsWith("https://pulse.invalid/search?")) return null;
+        return Uri.parse(url).getQueryParameter("q");
+    }
+
+    private void deepSearch() {
+        String text = address.getText().toString().trim();
+        if (text.isEmpty() || UrlUtil.isWeb(text)) {
             address.requestFocus();
             toast("Type a question, then tap ✦");
             return;
         }
-        // The page address leaves the phone, so ask first. Query strings can hold private data.
-        String page = Uri.parse(url).buildUpon().clearQuery().fragment(null).build().toString();
-        new AlertDialog.Builder(this)
-                .setTitle("Ask " + AI_NAMES[store.get("ai")] + " about this page?")
-                .setMessage("This address will be sent:\n" + page)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Ask", (d, w) -> newTab(
-                        base + UrlUtil.encode("Summarize this page: " + page), current.incognito))
-                .show();
+        load(PulseSearch.PREFIX + UrlUtil.encode(text) + "&deep=1");
     }
 
     private void toggleDesktop() {
@@ -652,16 +662,6 @@ public class MainActivity extends Activity {
             showPages(title, key);
             return true;
         });
-    }
-
-    private void choose(String title, String key, String[] options) {
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(options, store.get(key), (d, i) -> {
-                    store.set(key, i);
-                    d.dismiss();
-                })
-                .show();
     }
 
     private void confirmClear() {

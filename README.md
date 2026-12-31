@@ -1,22 +1,23 @@
 # Pulse AI
 
-A Chrome-style Android browser built on the system WebView (Android 8.0+).
+A Chrome-style Android browser built on the system WebView (Android 9.0+).
 
-## Features
-- Address bar with search (Google, DuckDuckGo, Bing)
-- Tabs, incognito tabs, restore of open tabs
-- Bookmarks, history, downloads, share, find in page, desktop site
-- Dark theme, full-screen video, file upload, pop-up blocking
-- ✦ button: sends your question, or the current page address, to Perplexity, ChatGPT or Claude
+## Pulse Search
+The address bar uses Pulse Search, not Google. It asks Marginalia (an independent web index), Wikipedia, Stack Overflow and Hacker News, adds your own history, and ranks everything with the Blood code in `core/`.
+- **Deep search** (✦): reads the top pages and quotes the matching sentences. It picks sentences; it is not a chatbot.
+- **Self-healing:** retries, rests a broken source, shows saved results, reopens a crashed page.
+- **Query repair:** if nothing is found, searches again with fewer words.
 
-There is no AI model inside the app; ✦ opens the chosen website.
-Incognito needs a recent Android System WebView and is hidden otherwise.
+Your query is sent to those four services, and deep search visits the result pages. It does not crawl the whole web, and the free Marginalia key is often rate limited.
 
-## Not included
-Sync, extensions, password manager, ad blocking, and website access to location, camera or microphone.
+## Browser
+Tabs, incognito, bookmarks, history, downloads, find in page, desktop site, dark theme. Android 9.0+; 64-bit ARM phones.
+The screen and page display use Java and Android WebView.
+
+Not included: sync, extensions, password manager, ad blocking, website access to location, camera or microphone.
 
 ## Get the APK
 - Any branch: **Actions** > latest **Build APK** run > **PulseAI-apk** (a zip).
 - `main`: **Releases** > `PulseAI.apk`.
 
-These are debug-signed test builds. Each is signed with a new key, so uninstall the old one before installing a newer one (this erases bookmarks and history).
+These are debug-signed test builds. If Android refuses an update, uninstall the old one first (this erases bookmarks and history).
