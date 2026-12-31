@@ -161,7 +161,10 @@ public class MainActivity extends Activity {
             if (action != EditorInfo.IME_ACTION_GO
                     && (event == null || event.getAction() != KeyEvent.ACTION_DOWN)) return false;
             String text = address.getText().toString().trim();
-            if (!text.isEmpty()) load(UrlUtil.resolve(text, PulseSearch.PREFIX));
+            if (!text.isEmpty()) {
+                String target = Core.run(Core.RESOLVE, PulseSearch.PREFIX + "\n" + text.replace('\n', ' '));
+                load(target != null ? target : PulseSearch.PREFIX + UrlUtil.encode(text));
+            }
             return true;
         });
         bar.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
@@ -261,7 +264,10 @@ public class MainActivity extends Activity {
         tab.web.destroy();
         if (tab.incognito && tabs.stream().noneMatch(t -> t.incognito)) clearPrivateData();
         if (tabs.isEmpty()) newTab(null, false);
-        else if (tab == current) show(tabs.get(Math.max(0, i - 1)));
+        else if (tab == current) {
+            String next = Core.run(Core.NEXT_TAB, i + "\n" + tabs.size());
+            show(tabs.get(next == null ? 0 : Integer.parseInt(next)));
+        }
         else updateBar();
     }
 
@@ -395,7 +401,9 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 if (UrlUtil.isWeb(uri.toString())) return false;
                 // tel:, mailto:, upi:, intent: and similar open in other apps, only on a tap.
-                if (request.hasGesture()) openExternal(view, uri.toString());
+                if (request.hasGesture() && "1".equals(Core.run(Core.EXTERNAL, uri.toString()))) {
+                    openExternal(view, uri.toString());
+                }
                 return true;
             }
 
@@ -710,8 +718,9 @@ public class MainActivity extends Activity {
                 .setTitle("About Pulse AI")
                 .setMessage("Build " + buildNumber()
                         + "\n\nBlood core: " + (Core.working() ? "working" : "not working")
-                        + "\nBlood does: result ranking, deep search sentence picking, query repair."
-                        + "\nJava and Android WebView do: screen, pages, network."
+                        + "\nBlood does: address bar, result ranking and pages, deep search, query repair, "
+                        + "self-healing rules, link safety, tab choice, update check."
+                        + "\nJava and Android WebView do: screen, web pages, network, storage."
                         + "\n\nPulse Search has no web crawler of its own. It collects from Marginalia (web), "
                         + "Wikipedia, Stack Overflow, Hacker News and your history. Each results page shows "
                         + "how many came from each.")
@@ -723,25 +732,25 @@ public class MainActivity extends Activity {
     private void checkUpdate() {
         toast("Checking for update...");
         new Thread(() -> {
-            long latest = 0;
+            String tag = "";
             String apk = null;
             try {
                 JSONObject release = new JSONObject(PulseSearch.get(
                         "https://api.github.com/repos/vkeshari465-ui/pulse-blood-browser/releases/latest",
                         null));
-                latest = Long.parseLong(release.getString("tag_name").replace("build-", ""));
+                tag = release.getString("tag_name");
                 apk = release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
             } catch (Exception e) {
                 apk = null;
             }
-            long found = latest;
+            String found = tag;
             String link = apk;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (link == null) toast("Could not check. Try again later.");
-                else if (found <= buildNumber()) toast("You have the latest version");
+                else if (!"1".equals(Core.run(Core.UPDATE, buildNumber() + "\n" + found))) toast("You have the latest version");
                 else new AlertDialog.Builder(this)
-                        .setTitle("Update available: build " + found)
+                        .setTitle("Update available: " + found)
                         .setMessage("Download it, then open the file to install.")
                         .setPositiveButton("Download", (d, w) -> load(link))
                         .setNegativeButton("Later", null)
