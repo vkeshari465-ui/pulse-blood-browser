@@ -5,7 +5,8 @@ import java.nio.charset.StandardCharsets;
 /** The Blood search core. If it cannot run, the input is passed through unchanged. */
 final class Core {
     static final int RANK = 0, PASSAGES = 1, SIMPLIFY = 2, RESOLVE = 3, EXTERNAL = 4,
-            HEALTH = 5, UPDATE = 6, NEXT_TAB = 7, PAGE = 8;
+            HEALTH = 5, UPDATE = 6, NEXT_TAB = 7, PAGE = 8,
+            LINKS = 9, ROBOTS = 10, FIND = 11;
     private static final boolean LOADED = load();
 
     private Core() {}

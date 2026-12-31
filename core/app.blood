@@ -148,7 +148,7 @@ fn page_text(query: str, deep: bool, rows: Vec<str>) -> str {
     let other: str = if deep { "Normal search" } else { "Deep search" }
     let flag: str = if deep { "" } else { "&amp;deep=1" }
     out.push("<b>Pulse Search</b> · <a href='https://pulse.invalid/search?q=${encode(query)}$flag'>$other</a>")
-    out.push("<p><small>Sources: web ${count_source(rows, "web")} · wikipedia ${count_source(rows, "wikipedia")} · stackoverflow ${count_source(rows, "stackoverflow")} · hackernews ${count_source(rows, "hackernews")} · history ${count_source(rows, "history")} · ranked by Blood</small></p>")
+    out.push("<p><small>Sources: web ${count_source(rows, "web")} · wikipedia ${count_source(rows, "wikipedia")} · my index ${count_source(rows, "index")} · stackoverflow ${count_source(rows, "stackoverflow")} · hackernews ${count_source(rows, "hackernews")} · history ${count_source(rows, "history")} · ranked by Blood</small></p>")
     let results = 0u64
     for row in rows {
         let p = row.split("\t")

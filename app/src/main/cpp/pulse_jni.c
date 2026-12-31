@@ -7,7 +7,8 @@ JNIEXPORT jbyteArray JNICALL
 Java_com_pulseai_browser_Core_call(JNIEnv *env, jclass cls, jint op, jbyteArray input) {
     (void)cls;
     __typeof__(&pulse_rank) ops[] = {pulse_rank, pulse_passages, pulse_simplify, pulse_resolve,
-        pulse_external, pulse_health, pulse_update, pulse_next_tab, pulse_page};
+        pulse_external, pulse_health, pulse_update, pulse_next_tab, pulse_page,
+        pulse_links, pulse_robots, pulse_find};
     if (op < 0 || op >= (jint)(sizeof ops / sizeof ops[0])) return NULL;
     jsize n = (*env)->GetArrayLength(env, input);
     jbyte *in = (*env)->GetByteArrayElements(env, input, NULL);

@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         store = new Store(this);
         deletePrivateProfile();
+        CrawlIndex.open(getFilesDir());
         buildUi();
 
         List<Store.Page> saved = store.list("tabs");
@@ -585,6 +586,8 @@ public class MainActivity extends Activity {
             items.add("Find in page");
             items.add(current.desktop ? "Mobile site" : "Desktop site");
         }
+        if (!current.home && !current.incognito) items.add("Index this site");
+        items.add("My index");
         items.add("Bookmarks");
         items.add("History");
         items.add("Downloads");
@@ -623,6 +626,10 @@ public class MainActivity extends Activity {
             case "Desktop site":
             case "Mobile site":
                 toggleDesktop();
+                break;
+            case "Index this site": indexSite(web.getUrl()); break;
+            case "My index":
+                toast(CrawlIndex.size() + " pages in your index");
                 break;
             case "Bookmarks": showPages("Bookmarks", "bookmarks"); break;
             case "History": showPages("History", "history"); break;
@@ -689,11 +696,12 @@ public class MainActivity extends Activity {
 
     private void confirmClear() {
         new AlertDialog.Builder(this)
-                .setTitle("Clear history, cookies and cache?")
+                .setTitle("Clear history, index, cookies and cache?")
                 .setMessage("Bookmarks are kept. You will be signed out of websites.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Clear", (d, w) -> {
                     store.save("history", new ArrayList<>());
+                    CrawlIndex.clear();
                     CookieManager.getInstance().removeAllCookies(null);
                     WebStorage.getInstance().deleteAllData();
                     for (Tab t : tabs) t.web.clearHistory();
@@ -701,6 +709,26 @@ public class MainActivity extends Activity {
                     toast("Cleared");
                 })
                 .show();
+    }
+
+    private void indexSite(String url) {
+        if (url == null || !url.startsWith("https://") || searchQuery(url) != null) {
+            toast("Open an https website first");
+            return;
+        }
+        toast("Indexing up to 60 pages. Keep the app open.");
+        new Thread(() -> {
+            int read;
+            try {
+                read = CrawlIndex.crawl(url);
+            } catch (Exception e) {
+                read = -2;
+            }
+            String message = read == -1 ? "Already indexing a site"
+                    : read < 0 ? "Could not index this site"
+                    : read + " pages added. Index: " + CrawlIndex.size();
+            runOnUiThread(() -> toast(message));
+        }).start();
     }
 
     // ---------- About and updates ----------
@@ -721,8 +749,9 @@ public class MainActivity extends Activity {
                         + "\nBlood does: address bar, result ranking and pages, deep search, query repair, "
                         + "self-healing rules, link safety, tab choice, update check."
                         + "\nJava and Android WebView do: screen, web pages, network, storage."
-                        + "\n\nPulse Search has no web crawler of its own. It collects from Marginalia (web), "
-                        + "Wikipedia, Stack Overflow, Hacker News and your history. Each results page shows "
+                        + "\n\nMy index: " + CrawlIndex.size() + " pages crawled by Pulse (menu: Index this site). "
+                        + "Pulse Search also collects from Marginalia (web), Wikipedia, Stack Overflow, "
+                        + "Hacker News and your history. Each results page shows "
                         + "how many came from each.")
                 .setPositiveButton("Check for update", (d, w) -> checkUpdate())
                 .setNegativeButton("Close", null)

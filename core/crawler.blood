@@ -1,0 +1,155 @@
+/// Pulse's own crawler and index: which links to follow, what robots.txt allows, and searching.
+namespace pulsecore
+
+priv fn first_piece(s: str, cut: str) -> str {
+    for piece in s.split(cut) {
+        return piece.clone()
+    }
+    ""
+}
+
+/// The address of `link` on the same site as `page`, or "" when it should not be followed.
+fn follow_text(site: str, page: str, link: str) -> str {
+    let target: str = first_piece(link, "#")
+    if target.len() == 0 { return "" }
+    let lower = target.ascii_lower_str()
+    for ending in [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".css", ".js", ".pdf", ".zip", ".gz", ".mp4", ".mp3", ".apk", ".xml", ".json", ".woff2"] {
+        if lower.ends_with(ending) { return "" }
+    }
+    let out: str = ""
+    if lower.starts_with("https://") {
+        if target == site || target.starts_with("$site/") { out.push(target) }
+        return out
+    }
+    if target.starts_with("//") || target.contains(":") || target.starts_with("?") || target.starts_with(".") { return "" }
+    if target.starts_with("/") {
+        out.push(site)
+        out.push(target)
+        return out
+    }
+    let parts = first_piece(page, "?").split("/")
+    for i in 0..parts.len() {
+        if i + 1 < parts.len() || i < 3 {
+            out.push(parts[i])
+            out.push("/")
+        }
+    }
+    out.push(target)
+    out
+}
+
+/// Input: site (`https://host`), page address, then the page's HTML. Output: links, one per line.
+fn links_text(input: str) -> str {
+    let site: str = ""
+    let page: str = ""
+    let n = 0u64
+    let seen: Vec<str> = []
+    let out: str = ""
+    for line in input.split("\n") {
+        if n == 0 {
+            site = line.clone()
+        } else if n == 1 {
+            page = line.clone()
+        } else {
+            let after = false
+            for piece in line.split("href=\"") {
+                if after {
+                    let found = follow_text(site, page, first_piece(piece, "\""))
+                    if found.len() > 0 && !seen.contains(found) && seen.len() < 200 {
+                        out.push(found)
+                        out.push("\n")
+                        seen.push(move found)
+                    }
+                }
+                after = true
+            }
+        }
+        n += 1
+    }
+    out
+}
+
+/// Input: the path, then robots.txt. Output `0` when the rules for every crawler forbid it.
+fn robots_text(input: str) -> str {
+    let path: str = ""
+    let first = true
+    let ours = false
+    for line in input.split("\n") {
+        if first {
+            path = line.clone()
+            first = false
+            continue
+        }
+        let rule = first_piece(line, "#").ascii_lower_str()
+        if rule.starts_with("user-agent:") {
+            ours = rule.contains("*") || rule.contains("pulseai")
+        } else if ours && rule.starts_with("disallow:") {
+            let banned: str = rule.replace("disallow:", "").trim().clone()
+            let prefix = first_piece(banned, "*")
+            if prefix.len() > 0 && path.ascii_lower_str().starts_with(prefix) { return "0" }
+        }
+    }
+    "1"
+}
+
+/// Input: the query, then `url TAB title TAB text` per indexed page.
+/// Output: `index TAB title TAB url TAB snippet` for pages holding every query word.
+fn find_text(input: str) -> str {
+    let wanted: Vec<str> = []
+    let out: str = ""
+    let first = true
+    let found = 0u64
+    for line in input.split("\n") {
+        if first {
+            wanted = terms(line)
+            first = false
+            continue
+        }
+        if found >= 20 || wanted.len() == 0 { break }
+        let parts = line.split("\t")
+        if parts.len() < 3 { continue }
+        let haystack = line.ascii_lower_str()
+        let all = true
+        for t in wanted {
+            if !haystack.contains(t) { all = false }
+        }
+        if !all { continue }
+        let snippet: str = ""
+        for sentence in parts[2].split(". ") {
+            let lower = sentence.ascii_lower_str()
+            for t in wanted {
+                if lower.contains(t) && snippet.len() == 0 { snippet = sentence.clone() }
+            }
+        }
+        out.push("index\t${parts[1]}\t${parts[0]}\t$snippet\n")
+        found += 1
+    }
+    out
+}
+
+@export("pulse_links")
+pub fn links(input: [u8], mut out: [u8]) -> u64 { emit(links_text(text_of(input)), mut out) }
+
+@export("pulse_robots")
+pub fn robots(input: [u8], mut out: [u8]) -> u64 { emit(robots_text(text_of(input)), mut out) }
+
+@export("pulse_find")
+pub fn find(input: [u8], mut out: [u8]) -> u64 { emit(find_text(text_of(input)), mut out) }
+
+test "the crawler stays on its site" {
+    assert follow_text("https://a.test", "https://a.test/x/y", "/b#top") == "https://a.test/b"
+    assert follow_text("https://a.test", "https://a.test/x/y", "z") == "https://a.test/x/z"
+    assert follow_text("https://a.test", "https://a.test", "https://other.test/") == ""
+    assert follow_text("https://a.test", "https://a.test", "mailto:a@b") == ""
+    assert follow_text("https://a.test", "https://a.test", "/logo.png") == ""
+}
+
+test "robots rules are obeyed" {
+    assert robots_text("/private/x\nUser-agent: *\nDisallow: /private") == "0"
+    assert robots_text("/open\nUser-agent: *\nDisallow: /private") == "1"
+}
+
+test "the index finds pages with every word" {
+    let input = "blood language\nhttps://a.test\tGuide\tThe Blood language compiles. More text\nhttps://b.test\tOther\tnothing here\n"
+    assert find_text(input) == "index\tGuide\thttps://a.test\tThe Blood language compiles\n"
+}
