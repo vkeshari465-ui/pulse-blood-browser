@@ -12,7 +12,7 @@ Your query is sent to those four services, and deep search visits the result pag
 
 ## Browser
 Tabs, incognito, bookmarks, history, downloads, find in page, desktop site, dark red and green theme. Android 9.0+; 64-bit ARM phones.
-The screen and page display use Java and Android WebView.
+Blood (`core/`) decides: address bar, ranking, result pages, deep search, query repair, self-healing rules, link safety, tab choice and update check. Java does the screen, network and storage; Android WebView shows web pages.
 
 Not included: sync, extensions, password manager, ad blocking, website access to location, camera or microphone.
 

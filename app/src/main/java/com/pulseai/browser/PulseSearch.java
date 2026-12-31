@@ -58,32 +58,12 @@ final class PulseSearch {
                 results = search(shorter, history, incognito, notes);
             }
         }
-        StringBuilder html = new StringBuilder("<!doctype html><meta charset=utf-8>"
-                + "<meta name=viewport content='width=device-width'><title>")
-                .append(esc(query)).append(" - Pulse Search</title><style>:root{color-scheme:dark}"
-                + "body{font-family:monospace;margin:16px;overflow-wrap:anywhere;background:#0b0507;color:#b9ffd3}"
-                + "a{text-decoration:none;color:#3dff8b}h3{margin:20px 0 4px;color:#e0334c}"
-                + "small{color:#8f6a72}p{margin:4px 0}hr{border-color:#e0334c}</style>")
-                .append("<b>Pulse Search</b> · <a href='").append(link(query, !deep)).append("'>")
-                .append(deep ? "Normal search" : "✦ Deep search").append("</a>");
-        for (String n : notes) html.append("<p><small>").append(esc(n)).append("</small></p>");
-        if (deep) appendAnswers(html, query, results);
-        if (results.isEmpty()) html.append("<p>No results. Check the internet and reload.</p>");
-        for (String line : results) {
-            String[] p = line.split("\t", -1);
-            html.append("<h3><a href='").append(esc(p[2])).append("'>").append(esc(p[1]))
-                    .append("</a></h3><small>").append(esc(p[0])).append(" · ").append(esc(p[2]))
-                    .append("</small><p>").append(esc(p[3])).append("</p>");
-        }
-        return html.toString();
-    }
-
-    private static String link(String query, boolean deep) {
-        return PREFIX + UrlUtil.encode(query) + (deep ? "&amp;deep=1" : "");
-    }
-
-    private static String esc(String s) {
-        return UrlUtil.escapeHtml(s).replace("'", "&#39;");
+        StringBuilder rows = new StringBuilder(clean(query)).append('\n').append(deep ? "1" : "0");
+        for (String n : notes) rows.append("\nN\t").append(clean(n));
+        if (deep) appendAnswers(rows, query, results);
+        for (String line : results) rows.append("\nR\t").append(line);
+        String html = Core.run(Core.PAGE, rows.toString());
+        return html != null ? html : "Pulse core is not working on this phone.";
     }
 
     private static List<String> search(String query, List<Store.Page> history, boolean incognito,
@@ -115,14 +95,11 @@ final class PulseSearch {
             try {
                 lines.addAll(r.getValue().get(
                         Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS));
-                FAILURES.remove(r.getKey());
+                record(r.getKey(), true);
             } catch (Exception e) {
                 r.getValue().cancel(true);
                 notes.add(r.getKey() + " did not answer");
-                if (FAILURES.merge(r.getKey(), 1, Integer::sum) >= 3) {
-                    RESTING.put(r.getKey(), System.currentTimeMillis() + 300000);
-                    FAILURES.remove(r.getKey());
-                }
+                record(r.getKey(), false);
             }
         }
         String wanted = query.toLowerCase();
@@ -148,6 +125,16 @@ final class PulseSearch {
         return lines;
     }
 
+    /** Blood decides when a failing source should rest. */
+    private static void record(String source, boolean ok) {
+        String state = Core.run(Core.HEALTH, System.currentTimeMillis() + "\n"
+                + FAILURES.getOrDefault(source, 0) + "\n" + (ok ? "1" : "0"));
+        if (state == null) return;
+        String[] p = state.split("\t");
+        FAILURES.put(source, Integer.parseInt(p[0]));
+        RESTING.put(source, Long.parseLong(p[1]));
+    }
+
     private static String line(String source, String title, String url, String snippet) {
         return source + "\t" + clean(title) + "\t" + clean(url) + "\t" + clean(snippet);
     }
@@ -161,7 +148,7 @@ final class PulseSearch {
         return Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString();
     }
 
-    private static String get(String url, String apiKey) throws IOException {
+    static String get(String url, String apiKey) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(5000);
         c.setReadTimeout(5000);
@@ -235,7 +222,7 @@ final class PulseSearch {
     }
 
     /** Deep search: reads the top pages and quotes the sentences that match best. */
-    private static void appendAnswers(StringBuilder html, String query, List<String> results) {
+    private static void appendAnswers(StringBuilder rows, String query, List<String> results) {
         List<String[]> tops = new ArrayList<>();
         for (String l : results) {
             String[] p = l.split("\t", -1);
@@ -246,24 +233,20 @@ final class PulseSearch {
         for (String[] p : tops) {
             reading.add(POOL.submit(() -> {
                 String text = plain(HIDDEN.matcher(get(p[2], null)).replaceAll(" "));
-                return Core.run(Core.PASSAGES,
-                        query + "\n" + text.replaceAll("\\s+", " ").replaceAll("(?<=[.!?।]) ", "\n"));
+                return Core.run(Core.PASSAGES, query + "\n" + text.replaceAll("\\s+", " "));
             }));
         }
-        html.append("<h3>✦ From the top pages</h3>");
         long deadline = System.currentTimeMillis() + 15000;
         for (int i = 0; i < reading.size(); i++) {
             try {
                 String found = reading.get(i).get(
                         Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
                 if (found == null || found.isEmpty()) continue;
-                html.append("<p>").append(esc(found.trim())).append("<br><small><a href='")
-                        .append(esc(tops.get(i)[2])).append("'>").append(esc(tops.get(i)[1]))
-                        .append("</a></small></p>");
+                rows.append("\nA\t").append(clean(tops.get(i)[1])).append('\t')
+                        .append(tops.get(i)[2]).append('\t').append(found.replace('\n', ' ').trim());
             } catch (Exception skipped) {
                 reading.get(i).cancel(true);
             }
         }
-        html.append("<hr>");
     }
 }

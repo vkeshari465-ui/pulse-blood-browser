@@ -81,7 +81,8 @@ fn passages_text(input: str) -> str {
     let sentences: Vec<str> = []
     let scores: Vec<u64> = []
     let first = true
-    for line in input.split("\n") {
+    let broken = input.replace(". ", ".\n").replace("! ", "!\n").replace("? ", "?\n").replace("। ", "।\n")
+    for line in broken.split("\n") {
         if first {
             query = line.clone()
             first = false

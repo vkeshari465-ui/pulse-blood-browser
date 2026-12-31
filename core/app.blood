@@ -1,0 +1,238 @@
+/// The browser's decisions: address bar, links, tabs, updates, self-healing and result pages.
+namespace pulsecore
+
+priv fn lines_of(input: [u8]) -> Vec<str> {
+    let all: Vec<str> = []
+    let whole = text_of(input)
+    for line in whole.split("\n") {
+        all.push(line.clone())
+    }
+    all
+}
+
+priv fn number(s: str) -> u64 {
+    std.num.parse_u64(s) ?? 0
+}
+
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn is_letter(c: u8) -> bool { (c >= 'a' && c <= 'z') || c >= 128 }
+
+/// Percent-encodes a search query for an address.
+priv fn encode(s: str) -> str {
+    let digits = "0123456789ABCDEF"
+    let out: Vec<u8> = []
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '*' || c == '_' {
+            out.push(c)
+        } else if c == ' ' {
+            out.push('+')
+        } else {
+            out.push('%')
+            out.push(digits.byte((c / 16).to_u64()))
+            out.push(digits.byte((c % 16).to_u64()))
+        }
+    }
+    std.text.from_utf8(out) ?? ""
+}
+
+priv fn is_web(s: str) -> bool {
+    let lower = s.ascii_lower_str()
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
+/// True for `name.tld`, an IPv4 address or `localhost`, with an optional port.
+priv fn is_host(host: str) -> bool {
+    let name: str = ""
+    let part = 0u64
+    for piece in host.split(":") {
+        if part == 0 {
+            name = piece.clone()
+        } else {
+            if part > 1 || piece.len() == 0 || piece.len() > 5 { return false }
+            for i in 0..piece.len() {
+                if !is_digit(piece.byte(i)) { return false }
+            }
+        }
+        part += 1
+    }
+    if name == "localhost" { return true }
+    let labels = 0u64
+    let numeric = 0u64
+    let last_is_word = false
+    for label in name.split(".") {
+        if label.len() == 0 { return false }
+        let digits_only = true
+        let letters_only = true
+        for i in 0..label.len() {
+            let c = label.byte(i)
+            if !is_digit(c) && !is_letter(c) && c != '-' { return false }
+            if !is_digit(c) { digits_only = false }
+            if !is_letter(c) { letters_only = false }
+        }
+        if digits_only && label.len() <= 3 { numeric += 1 }
+        last_is_word = letters_only && label.len() >= 2
+        labels += 1
+    }
+    (labels == 4 && numeric == 4) || (labels >= 2 && last_is_word)
+}
+
+/// Turns typed text into an address, or a search when it is not one.
+fn resolve_text(prefix: str, typed: str) -> str {
+    let s: str = typed.trim().clone()
+    if is_web(s) { return s }
+    let out: str = ""
+    if !s.contains(" ") {
+        let lower = s.ascii_lower_str()
+        let host: str = ""
+        for a in lower.split("/") {
+            for b in a.split("?") {
+                for c in b.split("#") {
+                    host = c.clone()
+                    break
+                }
+                break
+            }
+            break
+        }
+        if is_host(host) {
+            out.push("https://")
+            out.push(s)
+            return out
+        }
+    }
+    out.push(prefix)
+    out.push(encode(s))
+    out
+}
+
+/// Links that may be handed to another app.
+fn external_text(url: str) -> str {
+    let lower = url.ascii_lower_str()
+    if lower.starts_with("file:") || lower.starts_with("content:") || lower.starts_with("javascript:") || lower.starts_with("data:") || lower.contains("scheme=file") || lower.contains("scheme=content") {
+        return "0"
+    }
+    "1"
+}
+
+/// Self-healing: three failures in a row rest a source for five minutes.
+/// Returns `failures TAB rest_until`.
+fn health_text(now: u64, failures: u64, ok: bool) -> str {
+    if ok { return "0\t0" }
+    if failures + 1 >= 3 { return "0\t${now + 300000}" }
+    "${failures + 1}\t0"
+}
+
+priv fn html(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+}
+
+priv fn count_source(rows: Vec<str>, name: str) -> u64 {
+    let n = 0u64
+    for row in rows {
+        let parts = row.split("\t")
+        if parts.len() >= 5 && parts[0] == "R" && parts[1] == name { n += 1 }
+    }
+    n
+}
+
+/// Builds the results page. Rows are `N TAB note`, `A TAB title TAB url TAB quote`
+/// and `R TAB source TAB title TAB url TAB snippet`.
+fn page_text(query: str, deep: bool, rows: Vec<str>) -> str {
+    let out: str = ""
+    out.push("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>")
+    out.push("<title>${html(query)} - Pulse Search</title><style>:root{color-scheme:dark}")
+    out.push("body{font-family:monospace;margin:16px;overflow-wrap:anywhere;background:#0b0507;color:#b9ffd3}")
+    out.push("a{text-decoration:none;color:#3dff8b}h3{margin:20px 0 4px;color:#e0334c}small{color:#8f6a72}</style>")
+    let other: str = if deep { "Normal search" } else { "Deep search" }
+    let flag: str = if deep { "" } else { "&amp;deep=1" }
+    out.push("<b>Pulse Search</b> · <a href='https://pulse.invalid/search?q=${encode(query)}$flag'>$other</a>")
+    out.push("<p><small>Sources: web ${count_source(rows, "web")} · wikipedia ${count_source(rows, "wikipedia")} · stackoverflow ${count_source(rows, "stackoverflow")} · hackernews ${count_source(rows, "hackernews")} · history ${count_source(rows, "history")} · ranked by Blood</small></p>")
+    let results = 0u64
+    for row in rows {
+        let p = row.split("\t")
+        if p.len() >= 2 && p[0] == "N" {
+            out.push("<p><small>${html(p[1])}</small></p>")
+        } else if p.len() >= 4 && p[0] == "A" {
+            out.push("<p>${html(p[3])}<br><small><a href='${html(p[2])}'>${html(p[1])}</a></small></p><hr>")
+        } else if p.len() >= 5 && p[0] == "R" {
+            out.push("<h3><a href='${html(p[3])}'>${html(p[2])}</a></h3><small>${html(p[1])} · ${html(p[3])}</small><p>${html(p[4])}</p>")
+            results += 1
+        }
+    }
+    if results == 0 { out.push("<p>No results. Check the internet and reload.</p>") }
+    out
+}
+
+/// Input: `prefix`, `typed text`.
+@export("pulse_resolve")
+pub fn resolve(input: [u8], mut out: [u8]) -> u64 {
+    let l = lines_of(input)
+    if l.len() < 2 { return 0 }
+    emit(resolve_text(l[0], l[1]), mut out)
+}
+
+@export("pulse_external")
+pub fn external(input: [u8], mut out: [u8]) -> u64 { emit(external_text(text_of(input)), mut out) }
+
+/// Input: `now`, `failures`, `1` if the source answered.
+@export("pulse_health")
+pub fn health(input: [u8], mut out: [u8]) -> u64 {
+    let l = lines_of(input)
+    if l.len() < 3 { return 0 }
+    emit(health_text(number(l[0]), number(l[1]), l[2] == "1"), mut out)
+}
+
+/// Input: `current build`, `release tag`. Output `1` when the release is newer.
+@export("pulse_update")
+pub fn update(input: [u8], mut out: [u8]) -> u64 {
+    let l = lines_of(input)
+    if l.len() < 2 { return 0 }
+    let newer: str = if number(l[1].replace("build-", "")) > number(l[0]) { "1" } else { "0" }
+    emit(newer, mut out)
+}
+
+/// Input: `closed tab index`, `tabs left`. Output: the tab to show next.
+@export("pulse_next_tab")
+pub fn next_tab(input: [u8], mut out: [u8]) -> u64 {
+    let l = lines_of(input)
+    if l.len() < 2 { return 0 }
+    let closed = number(l[0])
+    let next: u64 = if closed > 0 { closed - 1 } else { 0 }
+    emit("$next", mut out)
+}
+
+/// Input: `query`, `1` for deep search, then the rows.
+@export("pulse_page")
+pub fn page(input: [u8], mut out: [u8]) -> u64 {
+    let l = lines_of(input)
+    if l.len() < 2 { return 0 }
+    emit(page_text(l[0], l[1] == "1", l), mut out)
+}
+
+test "addresses open and other text is searched" {
+    assert resolve_text("s?q=", " http://a.com/x ") == "http://a.com/x"
+    assert resolve_text("s?q=", "github.com/a") == "https://github.com/a"
+    assert resolve_text("s?q=", "192.168.1.1") == "https://192.168.1.1"
+    assert resolve_text("s?q=", "localhost:8080") == "https://localhost:8080"
+    assert resolve_text("s?q=", "hello world") == "s?q=hello+world"
+    assert resolve_text("s?q=", "3.14") == "s?q=3.14"
+    assert resolve_text("s?q=", "javascript:alert(1)") == "s?q=javascript%3Aalert%281%29"
+}
+
+test "private links stay inside and sources rest after three failures" {
+    assert external_text("tel:123") == "1"
+    assert external_text("FILE:///sdcard") == "0"
+    assert health_text(1000, 0, false) == "1\t0"
+    assert health_text(1000, 2, false) == "0\t301000"
+    assert health_text(1000, 2, true) == "0\t0"
+}
+
+test "results page escapes titles and counts sources" {
+    let rows: Vec<str> = []
+    rows.push("R\tweb\t<b>\thttps://a.test\ttext")
+    let made = page_text("q", false, rows)
+    assert made.contains("&lt;b&gt;")
+    assert made.contains("web 1")
+}
