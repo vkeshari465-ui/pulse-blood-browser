@@ -7,7 +7,9 @@ import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -99,6 +101,7 @@ public class MainActivity extends Activity {
     private TextView button(String label, String description, View.OnClickListener action) {
         TextView b = new TextView(this);
         b.setText(label);
+        b.setTypeface(Typeface.MONOSPACE);
         b.setContentDescription(description);
         b.setTextSize(20);
         b.setTextColor(getColor(R.color.text));
@@ -116,6 +119,8 @@ public class MainActivity extends Activity {
         e.setSingleLine(true);
         e.setTextSize(16);
         e.setTextColor(getColor(R.color.text));
+        e.setHintTextColor(getColor(R.color.hint));
+        e.setTypeface(Typeface.MONOSPACE);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         e.setImeOptions(action);
         GradientDrawable shape = new GradientDrawable();
@@ -166,6 +171,7 @@ public class MainActivity extends Activity {
         root.addView(bar);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setProgressTintList(ColorStateList.valueOf(getColor(R.color.accent)));
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
         findBar = new LinearLayout(this);
@@ -330,9 +336,11 @@ public class MainActivity extends Activity {
             }
         }
         String html = "<!doctype html><meta name=viewport content='width=device-width'>"
-                + "<style>:root{color-scheme:light dark}body{font-family:sans-serif;text-align:center;"
-                + "padding:12vh 20px}h1{color:#1a73e8}a{display:block;padding:12px}</style>"
-                + "<h1>Pulse AI</h1><p>" + (tab.incognito
+                + "<style>:root{color-scheme:dark}body{font-family:monospace;text-align:center;"
+                + "padding:12vh 20px;background:#0b0507;color:#3dff8b}h1{color:#e0334c;letter-spacing:4px}"
+                + "a{display:block;padding:12px;color:#3dff8b}input{background:#2a0e14;color:#3dff8b;"
+                + "border:1px solid #e0334c;font-family:monospace}</style>"
+                + "<h1>&gt; PULSE AI_</h1><p>" + (tab.incognito
                 ? "Incognito: history is not saved. Websites and your network can still see you. "
                 + "Downloaded files stay on the phone."
                 : "Your own search engine.") + "</p><form action='https://pulse.invalid/search'>"

@@ -60,9 +60,10 @@ final class PulseSearch {
         }
         StringBuilder html = new StringBuilder("<!doctype html><meta charset=utf-8>"
                 + "<meta name=viewport content='width=device-width'><title>")
-                .append(esc(query)).append(" - Pulse Search</title><style>:root{color-scheme:light dark}"
-                + "body{font-family:sans-serif;margin:16px;overflow-wrap:anywhere}a{text-decoration:none}"
-                + "h3{margin:20px 0 4px}small{color:gray}p{margin:4px 0}</style>")
+                .append(esc(query)).append(" - Pulse Search</title><style>:root{color-scheme:dark}"
+                + "body{font-family:monospace;margin:16px;overflow-wrap:anywhere;background:#0b0507;color:#b9ffd3}"
+                + "a{text-decoration:none;color:#3dff8b}h3{margin:20px 0 4px;color:#e0334c}"
+                + "small{color:#8f6a72}p{margin:4px 0}hr{border-color:#e0334c}</style>")
                 .append("<b>Pulse Search</b> · <a href='").append(link(query, !deep)).append("'>")
                 .append(deep ? "Normal search" : "✦ Deep search").append("</a>");
         for (String n : notes) html.append("<p><small>").append(esc(n)).append("</small></p>");

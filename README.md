@@ -11,7 +11,7 @@ The address bar uses Pulse Search, not Google. It asks Marginalia (an independen
 Your query is sent to those four services, and deep search visits the result pages. It does not crawl the whole web, and the free Marginalia key is often rate limited.
 
 ## Browser
-Tabs, incognito, bookmarks, history, downloads, find in page, desktop site, dark theme. Android 9.0+; 64-bit ARM phones.
+Tabs, incognito, bookmarks, history, downloads, find in page, desktop site, dark red and green theme. Android 9.0+; 64-bit ARM phones.
 The screen and page display use Java and Android WebView.
 
 Not included: sync, extensions, password manager, ad blocking, website access to location, camera or microphone.
