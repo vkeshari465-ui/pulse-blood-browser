@@ -347,10 +347,10 @@ public class MainActivity extends Activity {
         }
         String html = "<!doctype html><meta name=viewport content='width=device-width'>"
                 + "<style>:root{color-scheme:dark}body{font-family:monospace;text-align:center;"
-                + "padding:12vh 20px;background:#0b0507;color:#3dff8b}h1{color:#e0334c;letter-spacing:4px}"
+                + "padding:12vh 20px;background:#0b0507;color:#3dff8b}h1{color:#ff2b33;font:bold 44px serif;letter-spacing:2px;text-shadow:0 0 18px #ff2b33}"
                 + "a{display:block;padding:12px;color:#3dff8b}input{background:#2a0e14;color:#3dff8b;"
                 + "border:1px solid #e0334c;font-family:monospace}</style>"
-                + "<h1>&gt; PULSE AI_</h1><p>" + (tab.incognito
+                + "<h1>PULSE AI</h1><p>" + (tab.incognito
                 ? "Incognito: history is not saved. Websites and your network can still see you. "
                 + "Downloaded files stay on the phone."
                 : "Your own search engine.") + "</p><form action='https://pulse.invalid/search'>"
@@ -592,6 +592,7 @@ public class MainActivity extends Activity {
         items.add("History");
         items.add("Downloads");
         items.add("Clear browsing data");
+        items.add("Blood Lab");
         items.add("Check for update");
         items.add("About Pulse AI");
         for (String item : items) menu.getMenu().add(item);
@@ -637,6 +638,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
                 break;
             case "Clear browsing data": confirmClear(); break;
+            case "Blood Lab": bloodLab(); break;
             case "Check for update": checkUpdate(); break;
             case "About Pulse AI": showAbout(); break;
             default: break;
@@ -739,6 +741,40 @@ public class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /** Runs the Blood core on this phone and shows real numbers. */
+    private void bloodLab() {
+        String[][] checks = {
+                {"Ranking", "" + Core.RANK, "cat\nw\tdog\tu1\tx\nw\tcat\tu2\tx", "w\tcat\tu2\tx\nw\tdog\tu1\tx\n"},
+                {"Query repair", "" + Core.SIMPLIFY, "what is the blood", "blood"},
+                {"Address bar", "" + Core.RESOLVE, "s?q=\nexample.com", "https://example.com"},
+                {"Link safety", "" + Core.EXTERNAL, "file:///sdcard", "0"},
+                {"Self-healing", "" + Core.HEALTH, "1000\n2\n0", "0\t301000"},
+                {"Update check", "" + Core.UPDATE, "3\nbuild-4", "1"},
+                {"Crawler rules", "" + Core.ROBOTS, "/private\nUser-agent: *\nDisallow: /private", "0"},
+        };
+        StringBuilder report = new StringBuilder();
+        int passed = 0;
+        for (String[] c : checks) {
+            long start = System.nanoTime();
+            boolean ok = c[3].equals(Core.run(Integer.parseInt(c[1]), c[2]));
+            long micros = (System.nanoTime() - start) / 1000;
+            if (ok) passed++;
+            report.append(ok ? "PASS  " : "FAIL  ").append(c[0]).append("  ").append(micros).append(" µs\n");
+        }
+        long apk = new java.io.File(getApplicationInfo().sourceDir).length();
+        report.append('\n').append(passed).append('/').append(checks.length).append(" checks passed")
+                .append("\nApp size: ").append(apk / 1024).append(" KB")
+                .append("\nPages in my index: ").append(CrawlIndex.size())
+                .append("\n\nWhat Pulse uses:\nNetwork: pages and search\nFiles: history, bookmarks, "
+                        + "index, downloads\nNot given: location, camera, microphone");
+        new AlertDialog.Builder(this)
+                .setTitle("BLOOD LAB")
+                .setMessage(report)
+                .setPositiveButton("Run again", (d, w) -> bloodLab())
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void showAbout() {

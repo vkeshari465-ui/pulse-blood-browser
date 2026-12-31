@@ -50,6 +50,7 @@ final class PulseSearch {
     /** Builds the whole results page. */
     static String page(String query, boolean deep, List<Store.Page> history, boolean incognito) {
         List<String> notes = new ArrayList<>();
+        long started = System.currentTimeMillis();
         List<String> results = search(query, history, incognito, notes);
         if (results.isEmpty()) {
             String shorter = Core.run(Core.SIMPLIFY, query);
@@ -58,6 +59,7 @@ final class PulseSearch {
                 results = search(shorter, history, incognito, notes);
             }
         }
+        notes.add("Search took " + (System.currentTimeMillis() - started) / 1000.0 + " s");
         StringBuilder rows = new StringBuilder(clean(query)).append('\n').append(deep ? "1" : "0");
         for (String n : notes) rows.append("\nN\t").append(clean(n));
         if (deep) appendAnswers(rows, query, results, incognito);
