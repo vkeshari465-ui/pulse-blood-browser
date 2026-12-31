@@ -34,7 +34,7 @@ priv fn encode(s: str) -> str {
             out.push(digits.byte((c % 16).to_u64()))
         }
     }
-    std.text.from_utf8(move out) ?? ""
+    std.text.from_utf8(out) ?? ""
 }
 
 priv fn is_web(s: str) -> bool {
