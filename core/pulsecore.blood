@@ -22,7 +22,7 @@ priv fn terms(query: str) -> Vec<str> {
 /// Input: the query, then one `source TAB title TAB url TAB snippet` line per result.
 /// Output: the result lines, best first, without repeated addresses.
 fn rank_text(input: str) -> str {
-    let query: str = "".clone()
+    let query: str = ""
     let seen: Vec<str> = []
     let kept: Vec<str> = []
     let scores: Vec<u64> = []
@@ -63,7 +63,7 @@ fn rank_text(input: str) -> str {
         kept.push(line.clone())
         scores.push(score)
     }
-    let out: str = "".clone()
+    let out: str = ""
     for step in 0..best + 1 {
         for i in 0..kept.len() {
             if scores[i] == best - step {
@@ -77,7 +77,7 @@ fn rank_text(input: str) -> str {
 
 /// Input: the query, then one sentence per line. Output: up to three sentences that answer it best.
 fn passages_text(input: str) -> str {
-    let query: str = "".clone()
+    let query: str = ""
     let sentences: Vec<str> = []
     let scores: Vec<u64> = []
     let first = true
@@ -98,7 +98,7 @@ fn passages_text(input: str) -> str {
             scores.push(score)
         }
     }
-    let out: str = "".clone()
+    let out: str = ""
     let picked = 0u64
     let level = 16u64
     loop {
@@ -121,7 +121,7 @@ fn simplify_text(query: str) -> str {
 }
 
 priv fn text_of(input: [u8]) -> str {
-    std.text.from_utf8_slice(input) ?? "".clone()
+    std.text.from_utf8_slice(input) ?? ""
 }
 
 /// Copies as much as fits into `out` and returns the whole length.
