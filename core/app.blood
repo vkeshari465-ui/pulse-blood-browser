@@ -144,7 +144,7 @@ fn page_text(query: str, deep: bool, rows: Vec<str>) -> str {
     out.push("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>")
     out.push("<title>${html(query)} - Pulse Search</title><style>:root{color-scheme:dark}")
     out.push("body{font-family:monospace;margin:16px;overflow-wrap:anywhere;background:#0b0507;color:#b9ffd3}")
-    out.push("a{text-decoration:none;color:#3dff8b}h3{margin:20px 0 4px;color:#e0334c}small{color:#8f6a72}</style>")
+    out.push("a{text-decoration:none;color:#3dff8b}h3{margin:20px 0 4px;font-family:serif;text-shadow:0 0 10px #ff2b33}small{color:#8f6a72}</style>")
     let other: str = if deep { "Normal search" } else { "Deep search" }
     let flag: str = if deep { "" } else { "&amp;deep=1" }
     out.push("<b>Pulse Search</b> · <a href='https://pulse.invalid/search?q=${encode(query)}$flag'>$other</a>")
